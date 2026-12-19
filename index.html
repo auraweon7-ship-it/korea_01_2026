@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>01 AI 강의자료 퀴즈 생성기</title>
+<script>/* 공유 링크(#quiz=)로 열면 교수용 화면이 잠깐 보이지 않게 숨김 → 문제지로 바뀜 */
+if (location.hash.startsWith('#quiz=')) document.documentElement.style.visibility = 'hidden';</script>
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -157,6 +159,10 @@
   #helpDlg[open] { display: flex; flex-direction: column; }
   #helpDlg::backdrop { background: rgba(40,40,45,.38); backdrop-filter: blur(3px); }
   /* 풀이 결과 팝업: 사용법 팝업과 같은 판 */
+  #shareDlg { width: min(640px, calc(100vw - 2rem)); padding: 0; border: 0; border-radius: 1.75rem; color: var(--ink);
+    background: var(--face); box-shadow: 0 30px 60px -20px rgba(0,0,0,.45), inset 0 1px 0 #fff; }
+  #shareDlg::backdrop { background: rgba(40,40,45,.38); backdrop-filter: blur(3px); }
+  @media print { #shareDlg { display: none !important; } }
   #resDlg { width: min(1100px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; border: 0; border-radius: 1.75rem; color: var(--ink);
     background: var(--face); box-shadow: 0 30px 60px -20px rgba(0,0,0,.45), inset 0 1px 0 #fff; overflow: hidden; }
   #resDlg[open] { display: flex; flex-direction: column; }
@@ -230,6 +236,28 @@
     <button id="helpPrev" type="button" class="pill px-4 py-1.5 text-xs">← 이전</button>
     <span id="helpPos" class="font-disp text-xs text-mute"></span>
     <button id="helpNext" type="button" class="pill pill-dark px-4 py-1.5 text-xs">다음 →</button>
+  </div>
+</dialog>
+
+<!-- 퀴즈 공유 URL 팝업 (QUIZ 줄의 🔗 Share URL 버튼) -->
+<dialog id="shareDlg" aria-labelledby="shareTitle">
+  <div class="flex items-center justify-between gap-3 px-6 py-4 border-b border-black/5">
+    <div class="min-w-0">
+      <p id="shareTitle" class="text-base font-black">🔗 퀴즈 공유 URL</p>
+      <p id="shareSub" class="text-[11px] text-mute truncate"></p>
+    </div>
+    <button id="shareClose" type="button" class="pill w-8 h-8 text-sm shrink-0" aria-label="공유 창 닫기">✕</button>
+  </div>
+  <div class="px-6 py-5 space-y-3">
+    <p class="text-xs leading-6">학생이 이 링크를 열면 <b>문제지 HTML과 똑같은 풀이 화면</b>이 바로 열립니다. 퀴즈 내용은 링크 안에 담겨 있어 서버에 올리지 않습니다.</p>
+    <label class="block text-[11px] font-bold text-mute" for="shareUrl">공유 링크</label>
+    <textarea id="shareUrl" readonly rows="3" class="field w-full !text-[11px] font-mono break-all resize-none" onclick="this.select()"></textarea>
+    <p id="shareNote" class="text-[11px] text-mute"></p>
+  </div>
+  <div class="flex flex-wrap items-center justify-end gap-2 px-6 py-3 border-t border-black/5">
+    <button id="shareOpen" type="button" class="pill px-4 py-1.5 text-xs">새 탭에서 열기 ↗</button>
+    <button id="shareNative" type="button" class="pill px-4 py-1.5 text-xs hidden">다른 앱으로 공유</button>
+    <button id="shareCopy" type="button" class="pill pill-dark px-4 py-1.5 text-xs">링크 복사</button>
   </div>
 </dialog>
 
@@ -565,6 +593,7 @@
           <button type="button" data-action="save" class="pill px-3 py-1 text-[11px]" title="현재 풀이 상태·정답·해설을 담은 HTML">정답지 HTML ↓</button>
           <button type="button" data-action="hwpxExam" class="pill px-3 py-1 text-[11px]" title="한글(HWPX) 문제지: 대학·교과목 정보와 학생 기입란 포함">문제지 HWPX ↓</button>
           <button type="button" data-action="hwpxKey" class="pill px-3 py-1 text-[11px]" title="한글(HWPX) 정답지: 정답과 해설">정답지 HWPX ↓</button>
+          <button type="button" data-action="share" class="pill pill-dark px-3 py-1 text-[11px]" title="학생이 링크만 열면 바로 푸는 문제지 URL 만들기">🔗 Share URL</button>
         </span>
       </div>
       <div class="sticky top-3 z-20 glass rounded-full px-4 py-2 flex items-center justify-between gap-3 text-xs">
@@ -638,6 +667,7 @@
 
 <script>
 // 화면·저장 파일에 표시되는 앱 버전. 수정할 때마다 올림: 새 기능 → 둘째 자리, 고침·디자인 → 셋째 자리
+// v1.4.0  QUIZ 줄에 🔗 Share URL 추가: 퀴즈를 압축해 링크(#quiz=)에 담고, 링크를 열면 문제지 풀이 화면이 바로 열림
 // v1.3.0  QUIZ HISTORY에 퀴즈별 학생 풀이 결과 팝업(📋) 추가: 통계·문항별 O/X·정답률·학생별 응답,
 //         팝업에서 결과 파일 불러오기, 풀이 결과 CSV 다운로드(문항별 정오·응답)
 // v1.2.1  사용법 팝업 캡처 이미지 표시 크기 축소(최대 440px)
@@ -646,7 +676,7 @@
 // v1.1.0  숫자형 유형 추가(8유형), 퀴즈 유형 2열 배치, 문제지·정답지 HWPX(맑은 고딕·표 가운데 정렬·정답 빨간색),
 //         정답지 HTML에 문항별 정답 항상 표시, 성적 집계 화면 겹침 수정, 인쇄용 문제지·Word 내보내기 제거
 // v1.0.0  첫 버전 표시
-const APP_VERSION = 'v1.3.0';
+const APP_VERSION = 'v1.4.0';
 const PROVIDERS = {
   claude: { name: 'Claude', model: 'claude-sonnet-5-5', placeholder: 'sk-ant-...' },
   openai: { name: 'OpenAI', model: 'gpt-4.1', placeholder: 'sk-...' },
@@ -3081,8 +3111,75 @@ document.querySelectorAll('[data-action]').forEach(b => b.onclick = () => {
   else if (b.dataset.action === 'edit') startEdit();
   else if (b.dataset.action === 'hwpxExam') downloadHwpx('exam');
   else if (b.dataset.action === 'hwpxKey') downloadHwpx('key');
+  else if (b.dataset.action === 'share') shareQuiz();
   else window.print();
 });
+
+// ---------- 퀴즈 공유 URL: 문항·설정을 압축해 주소의 #quiz= 뒤에 담음 (서버 없이 동작) ----------
+// 링크를 열면 아래 openSharedQuiz()가 문제지 HTML(buildQuizApp)을 그대로 그려 학생이 바로 풂
+const SHARE_KEY = 'quiz=';
+const b64url = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64url = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+const streamBytes = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+async function encodeShare(obj) {
+  const raw = new TextEncoder().encode(JSON.stringify(obj));
+  if (typeof CompressionStream === 'undefined') return 'j' + b64url(raw); // 압축 미지원 브라우저: 그대로
+  return 'z' + b64url(await streamBytes(raw, new CompressionStream('deflate-raw')));
+}
+async function decodeShare(code) {
+  const bytes = unb64url(code.slice(1));
+  const raw = code[0] === 'z' ? await streamBytes(bytes, new DecompressionStream('deflate-raw')) : bytes;
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+
+let shareLink = '';
+async function shareQuiz() {
+  if (!quiz) return;
+  const payload = { v: 1, title: quizName, mode: quizMode, time: quizTime, hints: quizHints, shuffle: quizShuffle,
+    course: { ...course }, items: quiz.map(plainItem) };
+  try {
+    shareLink = `${location.origin}${location.pathname}#${SHARE_KEY}${await encodeShare(payload)}`;
+  } catch (e) { alert('공유 링크를 만들지 못했습니다: ' + e.message); return; }
+  $('shareSub').textContent = `${quizName} · ${quiz.length}문항`;
+  $('shareUrl').value = shareLink;
+  const local = location.protocol === 'file:';
+  $('shareNote').innerHTML = [
+    `링크 길이 ${shareLink.length.toLocaleString()}자.`,
+    shareLink.length > 8000 ? '<b class="text-[#d0544a]">링크가 길어 일부 메신저·LMS에서 잘릴 수 있습니다. 그럴 땐 문제지 HTML 파일로 나눠 주세요.</b>' : '',
+    local ? '<b class="text-[#d0544a]">지금은 PC 파일로 연 화면이라 다른 사람은 이 링크를 열 수 없습니다. Railway 주소에서 만드세요.</b>' : '',
+    '학생은 풀이 후 결과 제출 파일(JSON)을 내려받아 제출합니다. 링크 안에 정답이 들어 있으니 시험용으로는 주의하세요.'
+  ].filter(Boolean).join(' ');
+  $('shareCopy').textContent = '링크 복사';
+  $('shareNative').classList.toggle('hidden', !navigator.share);
+  $('shareDlg').showModal();
+  $('shareUrl').select();
+}
+$('shareCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(shareLink); }
+  catch { $('shareUrl').select(); document.execCommand('copy'); }
+  $('shareCopy').textContent = '✔ 복사됨';
+};
+$('shareOpen').onclick = () => window.open(shareLink, '_blank', 'noopener');
+$('shareNative').onclick = () => navigator.share({ title: quizName, text: `${quizName} 퀴즈`, url: shareLink }).catch(() => {});
+$('shareClose').onclick = () => $('shareDlg').close();
+$('shareDlg').addEventListener('click', e => { if (e.target === $('shareDlg')) $('shareDlg').close(); });
+
+// 공유 링크로 들어온 경우: 교수용 화면 대신 문제지를 그림
+async function openSharedQuiz() {
+  const code = location.hash.slice(1 + SHARE_KEY.length);
+  try {
+    if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
+    const d = await decodeShare(code);
+    if (!Array.isArray(d?.items) || !d.items.length) throw new Error('문항 없음');
+    Object.assign(course, d.course || {}); // 문제지 머리의 대학·과목 표시용 (저장하지 않음)
+    const html = buildQuizApp({ items: d.items, title: d.title || '퀴즈', mode: d.mode, time: d.time, hints: d.hints ?? true, shuffle: !!d.shuffle });
+    document.open(); document.write(html); document.close();
+  } catch (e) {
+    document.documentElement.style.visibility = '';
+    alert('공유 링크가 손상되었거나 잘렸습니다. 링크 전체를 다시 복사해 열어 주세요.');
+  }
+}
+if (location.hash.startsWith('#' + SHARE_KEY)) openSharedQuiz();
 
 const initial = document.querySelector(`input[name=provider][value=${provider}]`);
 initial.checked = true;
