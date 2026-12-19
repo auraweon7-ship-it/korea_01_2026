@@ -156,6 +156,15 @@
     background: var(--face); box-shadow: 0 30px 60px -20px rgba(0,0,0,.45), inset 0 1px 0 #fff; overflow: hidden; }
   #helpDlg[open] { display: flex; flex-direction: column; }
   #helpDlg::backdrop { background: rgba(40,40,45,.38); backdrop-filter: blur(3px); }
+  /* 풀이 결과 팝업: 사용법 팝업과 같은 판 */
+  #resDlg { width: min(1100px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; border: 0; border-radius: 1.75rem; color: var(--ink);
+    background: var(--face); box-shadow: 0 30px 60px -20px rgba(0,0,0,.45), inset 0 1px 0 #fff; overflow: hidden; }
+  #resDlg[open] { display: flex; flex-direction: column; }
+  #resDlg::backdrop { background: rgba(40,40,45,.38); backdrop-filter: blur(3px); }
+  #resDlg .ox-o { color: rgb(var(--ok)); font-weight: 700; }
+  #resDlg .ox-x { color: rgb(var(--ng)); font-weight: 700; }
+  #resDlg tr[data-stu] { cursor: pointer; }
+  @media print { #resDlg { display: none !important; } }
   .help-nav button { display: flex; align-items: center; gap: .6rem; width: 100%; text-align: left; padding: .5rem .7rem; border-radius: .9rem; font-size: .8rem; color: var(--mute); }
   .help-nav button:hover { color: var(--ink); }
   .help-nav button[aria-current="step"] { background: var(--face); color: var(--ink); font-weight: 700; box-shadow: var(--raise-sm); }
@@ -221,6 +230,38 @@
     <button id="helpPrev" type="button" class="pill px-4 py-1.5 text-xs">← 이전</button>
     <span id="helpPos" class="font-disp text-xs text-mute"></span>
     <button id="helpNext" type="button" class="pill pill-dark px-4 py-1.5 text-xs">다음 →</button>
+  </div>
+</dialog>
+
+<!-- 퀴즈별 학생 풀이 결과 팝업 (QUIZ HISTORY의 📋 버튼) -->
+<dialog id="resDlg" aria-labelledby="resTitle">
+  <div class="flex items-center justify-between gap-3 px-6 py-4 border-b border-black/5">
+    <div class="min-w-0">
+      <p id="resTitle" class="text-base font-black truncate">📋 풀이 결과</p>
+      <p id="resSub" class="text-[11px] text-mute truncate"></p>
+    </div>
+    <button id="resClose" type="button" class="pill w-8 h-8 text-sm shrink-0" aria-label="풀이 결과 닫기">✕</button>
+  </div>
+  <div class="overflow-y-auto px-6 py-5 min-h-0 flex-1 space-y-4">
+    <div id="resStats" class="flex flex-wrap gap-2"></div>
+    <div id="resEmpty" class="hidden glass rounded-2xl px-5 py-8 text-center text-sm text-mute">
+      아직 이 퀴즈의 학생 결과가 없습니다.<br>
+      학생이 문제지 HTML에서 저장한 <b>결과_학번_성명.json</b> 파일을 아래 버튼으로 불러오세요.
+    </div>
+    <div id="resTableWrap" class="glass rounded-2xl overflow-x-auto">
+      <table class="w-full text-xs whitespace-nowrap">
+        <thead class="bg-[#e4e4e3] text-mute" id="resHead"></thead>
+        <tbody id="resBody"></tbody>
+      </table>
+    </div>
+    <p id="resHint" class="text-[11px] text-mute">학생 행을 누르면 문항별 응답이 펼쳐집니다. O = 정답, X = 오답.</p>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-3 border-t border-black/5">
+    <label class="pill px-4 py-1.5 text-xs cursor-pointer">결과 파일 불러오기 ↑
+      <input id="resFiles" type="file" accept=".json,application/json" multiple class="sr-only">
+    </label>
+    <span id="resNote" class="text-[11px] text-mute flex-1"></span>
+    <button id="resCsv" type="button" class="pill pill-dark px-4 py-1.5 text-xs">CSV 다운로드 ↓</button>
   </div>
 </dialog>
 
@@ -421,7 +462,7 @@
       </div>
       <div class="glass rounded-2xl overflow-hidden">
         <table class="w-full text-xs table-fixed">
-          <colgroup><col class="w-[5.4rem]"><col><col class="w-[2.6rem]"><col class="w-[2.5rem]"><col class="w-[2.6rem]"><col class="w-[2.5rem]"><col class="w-[2.5rem]"></colgroup>
+          <colgroup><col class="w-[5.4rem]"><col><col class="w-[2.6rem]"><col class="w-[2.5rem]"><col class="w-[2.6rem]"><col class="w-[2.6rem]"><col class="w-[2.5rem]"><col class="w-[2.5rem]"></colgroup>
           <thead class="bg-[#e4e4e3] text-mute">
             <tr>
               <th scope="col" class="text-left font-semibold px-3 py-2.5">일시</th>
@@ -429,6 +470,7 @@
               <th scope="col" class="font-semibold px-1 py-2.5">문항</th>
               <th scope="col" class="font-semibold px-1 py-2.5">열기</th>
               <th scope="col" class="font-semibold px-1 py-2.5">HTML</th>
+              <th scope="col" class="font-semibold px-1 py-2.5">결과</th>
               <th scope="col" class="font-semibold px-1 py-2.5">수정</th>
               <th scope="col" class="font-semibold px-1 py-2.5">삭제</th>
             </tr>
@@ -2133,10 +2175,11 @@ function renderHistory(editId = null) {
       <td class="px-1 py-2 text-center font-disp font-semibold">${h.items.length}</td>
       <td class="px-0.5 py-2 text-center"><button type="button" class="pill w-7 h-7 text-[12px]" data-open="${h.id}" title="퀴즈 열기" aria-label="${esc(h.subject)} 퀴즈 열기">↗</button></td>
       <td class="px-0.5 py-2 text-center"><button type="button" class="pill w-7 h-7 text-[12px]" data-dl="${h.id}" title="문제지 HTML 다운로드" aria-label="${esc(h.subject)} 문제지 HTML 다운로드">↓</button></td>
+      <td class="px-0.5 py-2 text-center">${(() => { const n = resultsOf(h).length; return `<button type="button" class="pill relative w-7 h-7 text-[12px]" data-res="${h.id}" title="학생 풀이 결과 보기 (${n}명)" aria-label="${esc(h.subject)} 학생 풀이 결과 보기, ${n}명">📋${n ? `<span class="absolute -top-1.5 -right-1.5 min-w-[1.05rem] h-[1.05rem] px-0.5 rounded-full text-[9px] leading-[1.05rem] font-bold text-white" style="background:rgb(var(--accent))">${n}</span>` : ''}</button>`; })()}</td>
       <td class="px-0.5 py-2 text-center"><button type="button" class="pill w-7 h-7 text-[12px]" data-${editing ? 'save' : 'edit'}="${h.id}" title="${editing ? '이름 저장' : '교과목 이름 수정'}" aria-label="${editing ? '이름 저장' : `${esc(h.subject)} 이름 수정`}">${editing ? '✔' : '✎'}</button></td>
       <td class="px-0.5 py-2 text-center"><button type="button" class="pill w-7 h-7 text-[12px] hover:!text-[#d0544a]" data-del="${h.id}" title="기록 삭제" aria-label="${esc(h.subject)} 기록 삭제">✕</button></td>
     </tr>`;
-  }).join('') : `<tr><td colspan="7" class="px-3 py-6 text-center text-mute">저장한 퀴즈가 없습니다. 퀴즈를 만든 뒤 "히스토리 저장 ★"을 누르세요.</td></tr>`;
+  }).join('') : `<tr><td colspan="8" class="px-3 py-6 text-center text-mute">저장한 퀴즈가 없습니다. 퀴즈를 만든 뒤 "히스토리 저장 ★"을 누르세요.</td></tr>`;
   const inp = document.querySelector('[data-edit-input]');
   if (inp) { inp.focus(); inp.select(); }
 }
@@ -2157,8 +2200,9 @@ function saveSubject(id) {
 $('historyBody').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  const { open, dl, edit, save, del } = b.dataset;
-  if (open) {
+  const { open, dl, res, edit, save, del } = b.dataset;
+  if (res) openResults(res);
+  else if (open) {
     const h = quizHistory.find(x => x.id === open);
     renderQuiz(h.items, h.title, { mode: h.mode, time: h.time, hints: h.hints ?? true, topic: topicOf(h), shuffle: !!h.shuffle, savedId: h.id });
   } else if (dl) {
@@ -2183,9 +2227,9 @@ $('historyBody').addEventListener('keydown', e => {
 });
 
 $('historyNote').textContent = storageOK
-  ? '↗ 열기 · ↓ 문제지 HTML · ✎ 교과목·주제 수정 · ✕ 삭제. 최근 30개까지 이 브라우저에 저장됩니다.'
+  ? '↗ 열기 · ↓ 문제지 HTML · 📋 학생 풀이 결과(CSV) · ✎ 교과목·주제 수정 · ✕ 삭제. 최근 30개까지 이 브라우저에 저장됩니다.'
   : '⚠ 지금 화면은 브라우저 저장이 막혀 있어 기록이 새로고침하면 사라집니다. quiz.html을 크롬·엣지에서 직접 여세요.';
-renderHistory();
+// 첫 renderHistory()는 results를 읽으므로 풀이 결과 팝업 코드 뒤에서 호출
 
 // ---------- 성적 집계: 학생이 낸 결과 제출 파일(JSON)을 모아 점수표·문항 분석 ----------
 const RESULTS_KEY = 'quizlab-results';
@@ -2213,6 +2257,7 @@ async function importResults(files) {
   }
   saveResults();
   renderGradebook();
+  renderHistory();
   $('gbNote').textContent = `✔ ${added}개 불러옴` + (skipped.length ? ` · 제외 ${skipped.length}개 (QUIZLAB 결과 파일이 아님: ${skipped.join(', ')})` : '');
   if (added) $('gradebook').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -2307,9 +2352,114 @@ $('gbClear').onclick = () => {
   results = results.filter(r => r.quizId !== gbQuiz);
   saveResults();
   renderGradebook();
+  renderHistory();
   $('gbNote').textContent = '';
 };
 renderGradebook();
+
+// ---------- 히스토리 퀴즈별 학생 풀이 결과 팝업 · CSV ----------
+// 문제지 HTML의 quizId = 문항(plainItem) JSON의 해시 → 히스토리 기록에서 같은 값을 계산해 결과와 연결
+// (문항을 고치면 id도 바뀌므로 캐시하지 않음 — 고치기 전 문제지로 낸 결과는 연결되지 않음)
+const historyQuizId = h => KIT.hash(JSON.stringify(h.items.map(plainItem)));
+const resultsOf = h => {
+  const qid = historyQuizId(h);
+  return results.filter(r => r.quizId === qid).sort((a, b) => String(a.student.id).localeCompare(String(b.student.id)));
+};
+let resHistId = null; // 팝업에 띄운 히스토리 기록 id
+const fmtWhen = iso => { const d = new Date(iso), p = n => String(n).padStart(2, '0'); return `${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+
+function openResults(id) {
+  resHistId = id;
+  $('resNote').textContent = '';
+  renderResults();
+  $('resDlg').showModal();
+}
+
+function renderResults() {
+  const h = quizHistory.find(x => x.id === resHistId);
+  if (!h) return;
+  const list = resultsOf(h);
+  const nos = h.items.map((q, i) => q.no ?? i + 1);
+  $('resTitle').textContent = `📋 ${h.subject} — 풀이 결과`;
+  $('resSub').textContent = `${topicOf(h)} · ${h.items.length}문항 · 응시 ${list.length}명`;
+  $('resEmpty').classList.toggle('hidden', !!list.length);
+  $('resTableWrap').classList.toggle('hidden', !list.length);
+  $('resHint').classList.toggle('hidden', !list.length);
+  $('resCsv').disabled = !list.length;
+  if (!list.length) { $('resStats').innerHTML = ''; return; }
+
+  const pcts = list.map(r => r.score.pct);
+  const avg = pcts.reduce((a, b) => a + b, 0) / list.length;
+  const avgSec = Math.round(list.reduce((a, r) => a + (r.elapsedSec || 0), 0) / list.length);
+  $('resStats').innerHTML = [
+    ['응시', `${list.length}명`], ['평균', `${avg.toFixed(1)}점`], ['최고', `${Math.max(...pcts)}점`],
+    ['최저', `${Math.min(...pcts)}점`], ['평균 소요', KIT.fmt(avgSec)]
+  ].map(([k, v]) => `<div class="glass-chip rounded-2xl px-4 py-2"><p class="text-[11px] text-mute font-bold">${k}</p><p class="font-disp text-xl font-semibold">${v}</p></div>`).join('');
+
+  const th = (t, c = '') => `<th scope="col" class="font-semibold px-3 py-2.5 ${c}">${t}</th>`;
+  // 문항별 정답률을 머리글 아래 작은 글씨로
+  const rate = no => { const a = list.map(r => r.answers.find(x => x.no === no)).filter(Boolean); return a.length ? Math.round(a.filter(x => x.ok).length / a.length * 100) : null; };
+  $('resHead').innerHTML = `<tr>${th('학번', 'text-left')}${th('성명', 'text-left')}${th('학과', 'text-left')}${th('점수', 'text-right')}${th('정답')}${th('소요')}${th('힌트')}${th('이탈')}${th('제출', 'text-left')}${th('비고', 'text-left')}`
+    + nos.map(n => { const r = rate(n); return `<th scope="col" class="font-semibold px-2 py-2.5 text-center">Q${n}${r === null ? '' : `<span class="block text-[9px] font-normal ${r < 50 ? 'text-[#d0544a]' : ''}">${r}%</span>`}</th>`; }).join('') + '</tr>';
+
+  $('resBody').innerHTML = list.map((r, i) => {
+    const flags = [r.timeUp && '시간 종료', r.tampered && '⚠ 변조 의심'].filter(Boolean);
+    const byNo = Object.fromEntries(r.answers.map(a => [a.no, a]));
+    const detail = r.answers.slice().sort((a, b) => a.no - b.no).map(a =>
+      `<li class="flex gap-2"><span class="font-disp font-semibold w-10 shrink-0">Q${a.no}</span><span class="${a.ok ? 'ox-o' : 'ox-x'} w-4 shrink-0">${a.ok ? 'O' : 'X'}</span><span class="text-mute truncate max-w-[22rem]" title="${esc(a.q)}">${esc(a.q)}</span><span class="shrink-0">→ ${esc(a.answer || '(무응답)')}${a.hint ? ' 💡' : ''}</span></li>`).join('');
+    return `<tr data-stu="${i}" class="border-t border-black/5 hover:bg-[#f6f6f5] ${r.tampered ? 'bg-[#f3e3e1]' : ''}" title="눌러서 문항별 응답 보기">
+      <td class="px-3 py-2 font-disp">${esc(r.student.id)}</td>
+      <td class="px-3 py-2 font-semibold">${esc(r.student.name)}</td>
+      <td class="px-3 py-2">${esc(r.student.dept)}</td>
+      <td class="px-3 py-2 text-right font-disp font-semibold">${r.score.pct}</td>
+      <td class="px-3 py-2 text-center font-disp">${r.score.correct}/${r.score.total}</td>
+      <td class="px-3 py-2 text-center font-disp">${KIT.fmt(r.elapsedSec || 0)}</td>
+      <td class="px-3 py-2 text-center font-disp">${r.hintsUsed ?? 0}</td>
+      <td class="px-3 py-2 text-center font-disp ${r.leaves ? 'text-[#d0544a] font-bold' : ''}">${r.leaves ?? 0}</td>
+      <td class="px-3 py-2 font-disp text-mute">${fmtWhen(r.submittedAt)}</td>
+      <td class="px-3 py-2 text-[11px] ${r.tampered ? 'text-[#d0544a] font-bold' : 'text-mute'}">${flags.join(' · ')}</td>
+      ${nos.map(n => { const a = byNo[n]; return `<td class="px-2 py-2 text-center font-disp ${a ? (a.ok ? 'ox-o' : 'ox-x') : 'text-mute'}">${a ? (a.ok ? 'O' : 'X') : '–'}</td>`; }).join('')}
+    </tr>
+    <tr data-detail="${i}" class="hidden bg-[var(--sunk)]"><td colspan="${10 + nos.length}" class="px-4 py-3"><ul class="space-y-1 text-[11px]">${detail}</ul></td></tr>`;
+  }).join('');
+}
+
+// 엑셀에서 바로 열리는 CSV (UTF-8 BOM): 학생 정보 + 문항별 O/X와 응답
+function resultsCSV() {
+  const h = quizHistory.find(x => x.id === resHistId);
+  if (!h) return;
+  const list = resultsOf(h);
+  if (!list.length) return;
+  const nos = h.items.map((q, i) => q.no ?? i + 1);
+  const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const head = ['교과목', '주제', '학번', '성명', '학과', '점수', '정답 수', '문항 수', '소요(초)', '힌트', '화면 이탈', '시간 종료', '제출 시각', '변조 의심',
+    ...nos.flatMap(n => [`Q${n} 정오`, `Q${n} 응답`])];
+  const rows = list.map(r => {
+    const byNo = Object.fromEntries(r.answers.map(a => [a.no, a]));
+    return [h.subject, topicOf(h), r.student.id, r.student.name, r.student.dept, r.score.pct, r.score.correct, r.score.total, r.elapsedSec, r.hintsUsed, r.leaves,
+      r.timeUp ? 'Y' : '', new Date(r.submittedAt).toLocaleString('ko-KR'), r.tampered ? 'Y' : '',
+      ...nos.flatMap(n => { const a = byNo[n]; return a ? [a.ok ? 'O' : 'X', a.answer ?? ''] : ['', '']; })];
+  });
+  download('\ufeff' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n'),
+    `풀이결과_${String(h.subject).replace(/[\\/:*?"<>|\s]+/g, '_')}`, 'csv', 'text/csv');
+}
+
+$('resBody').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-stu]');
+  if (tr) $('resBody').querySelector(`[data-detail="${tr.dataset.stu}"]`)?.classList.toggle('hidden');
+});
+$('resCsv').onclick = resultsCSV;
+$('resClose').onclick = () => $('resDlg').close();
+$('resDlg').addEventListener('click', e => { if (e.target === $('resDlg')) $('resDlg').close(); });
+$('resFiles').onchange = async e => {
+  const before = resultsOf(quizHistory.find(x => x.id === resHistId)).length;
+  await importResults([...e.target.files]);
+  e.target.value = '';
+  const after = resultsOf(quizHistory.find(x => x.id === resHistId)).length;
+  renderResults();
+  $('resNote').textContent = after > before ? `✔ 이 퀴즈 결과 ${after - before}개 추가` : '이 퀴즈에 해당하는 새 결과가 없습니다 (다른 퀴즈 결과는 GRADEBOOK에 들어갔습니다).';
+};
+renderHistory();
 
 // ---------- 결과물 저장(HTML) · 인쇄 ----------
 // ---------- 저장 HTML 공용: 폰트 · Glass 스타일 · 배경 · 머리말 ----------
