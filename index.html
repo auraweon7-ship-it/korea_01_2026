@@ -638,13 +638,15 @@
 
 <script>
 // 화면·저장 파일에 표시되는 앱 버전. 수정할 때마다 올림: 새 기능 → 둘째 자리, 고침·디자인 → 셋째 자리
+// v1.3.0  QUIZ HISTORY에 퀴즈별 학생 풀이 결과 팝업(📋) 추가: 통계·문항별 O/X·정답률·학생별 응답,
+//         팝업에서 결과 파일 불러오기, 풀이 결과 CSV 다운로드(문항별 정오·응답)
 // v1.2.1  사용법 팝업 캡처 이미지 표시 크기 축소(최대 440px)
 // v1.2.0  헤더에 사용법 팝업 추가(8단계 설명 + 화면 캡처 내장)
 // v1.1.1  내려받기 이름 변경: 풀이용 HTML → 문제지 HTML, 결과 HTML → 정답지 HTML
 // v1.1.0  숫자형 유형 추가(8유형), 퀴즈 유형 2열 배치, 문제지·정답지 HWPX(맑은 고딕·표 가운데 정렬·정답 빨간색),
 //         정답지 HTML에 문항별 정답 항상 표시, 성적 집계 화면 겹침 수정, 인쇄용 문제지·Word 내보내기 제거
 // v1.0.0  첫 버전 표시
-const APP_VERSION = 'v1.2.1';
+const APP_VERSION = 'v1.3.0';
 const PROVIDERS = {
   claude: { name: 'Claude', model: 'claude-sonnet-5-5', placeholder: 'sk-ant-...' },
   openai: { name: 'OpenAI', model: 'gpt-4.1', placeholder: 'sk-...' },
