@@ -1,0 +1,13 @@
+{
+  "name": "quizlab",
+  "version": "1.5.0",
+  "private": true,
+  "description": "QUIZLAB AI lecture quiz generator with short share links",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
